@@ -63,6 +63,7 @@ class Barang_model extends CI_Model {
     }
 
     // CREATE: Menambahkan transaksi barang masuk
+    // CREATE: Menambahkan transaksi barang masuk
     public function tambah_masuk($data) {
 
         $barang = $this->get_by_id($data['id_barang']);
@@ -75,6 +76,7 @@ class Barang_model extends CI_Model {
 
         // Menyimpan transaksi
         $this->db->insert('barang_masuk', $data);
+        $id_masuk = $this->db->insert_id();
 
         // Menambah stok persediaan
         $this->db->set(
@@ -92,7 +94,35 @@ class Barang_model extends CI_Model {
         }
 
         $this->db->trans_commit();
+
+        // Kirim ke staging sebagai expense (setelah data lokal aman tersimpan)
+        $this->kirim_expense_staging($barang, $data, $id_masuk);
+
         return true;
+    }
+
+    // Kirim barang masuk ke staging sebagai expense
+    private function kirim_expense_staging($barang, $data, $id_masuk) {
+
+        $total = (int) $barang['harga'] * (int) $data['jumlah'];
+
+        if ($total <= 0) {
+            $info = ['tipe' => 'warning', 'pesan' => 'Tidak dikirim ke staging: harga barang masih Rp 0.'];
+        } else {
+            $this->load->library('staging_api');
+
+            $invoice = 'BM-' . $barang['kode_barang'] . '-'
+                     . date('Ymd', strtotime($data['tanggal'])) . '-' . $id_masuk;
+
+            $hasil = $this->staging_api->kirim_invoice($invoice, $total, $data['tanggal'], 'expense');
+
+            $info = $hasil['ok']
+                ? ['tipe' => 'success', 'pesan' => 'Expense ' . $invoice . ' terkirim ke staging.']
+                : ['tipe' => 'danger',  'pesan' => 'Gagal kirim ke staging: ' . $hasil['pesan']];
+        }
+
+        // Disimpan di flashdata terpisah supaya tidak menimpa pesan bawaan controller
+        $this->session->set_flashdata('staging_info', $info);
     }
 
     // UPDATE: Mengubah transaksi barang masuk

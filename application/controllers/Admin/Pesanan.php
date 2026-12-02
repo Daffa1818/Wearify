@@ -48,22 +48,27 @@ public function simpan() {
 
     if (!$valid) {
         $this->session->set_flashdata('error', 'Format tidak terbaca, disimpan dengan status Gagal Parsing.');
-    } else {
-        $pesanan_ok = 'Pesanan atas nama ' . $hasil['nama'] . ' berhasil disimpan.';
-        switch ($this->Pesanan_model->hasil_gudang) {
-            case 'ok':
-                $this->session->set_flashdata('sukses', $pesanan_ok . ' Stok gudang otomatis berkurang.');
-                break;
-            case 'stok_kurang':
-                $this->session->set_flashdata('error', $pesanan_ok . ' Tapi stok gudang TIDAK cukup, stok belum dikurangi.');
-                break;
-            case 'tidak_ditemukan':
-                $this->session->set_flashdata('error', $pesanan_ok . ' Tapi produk "' . $hasil['produk'] . '" tidak ditemukan di gudang, stok tidak berubah.');
-                break;
-            default:
-                $this->session->set_flashdata('error', $pesanan_ok . ' Tapi stok gudang gagal diperbarui.');
-        }
+        redirect('admin/pesanan');
     }
+
+    $info = 'Pesanan atas nama ' . $hasil['nama'] . ' berhasil disimpan.';
+
+    switch ($this->Pesanan_model->hasil_gudang) {
+        case 'ok':              $info .= ' Stok gudang berkurang.'; break;
+        case 'stok_kurang':     $info .= ' Stok gudang TIDAK cukup.'; break;
+        case 'tidak_ditemukan': $info .= ' Produk tidak ada di gudang.'; break;
+        default:                $info .= ' Stok gudang gagal diperbarui.';
+    }
+
+    $sync = $this->Pesanan_model->hasil_sync;
+    if ($sync['ok'] === true) {
+        $info .= ' Terkirim ke staging.';
+        $this->session->set_flashdata('sukses', $info);
+    } else {
+        $info .= ' Staging: ' . $sync['pesan'];
+        $this->session->set_flashdata('error', $info);
+    }
+
     redirect('admin/pesanan');
 }
 

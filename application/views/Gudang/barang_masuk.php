@@ -12,7 +12,12 @@
         <?= $this->session->flashdata('error') ?>
     </div>
 <?php endif; ?>
-
+<?php $staging = $this->session->flashdata('staging_info'); ?>
+<?php if ($staging): ?>
+    <div class="alert alert-<?= $staging['tipe'] ?>">
+        <i class="fas fa-cloud-upload-alt mr-1"></i> <?= html_escape($staging['pesan']) ?>
+    </div>
+<?php endif; ?>
 <!-- Form Barang Masuk -->
 <div class="card">
 
